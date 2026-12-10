@@ -1,7 +1,7 @@
 FROM --platform=linux/386 docker.io/i386/debian:bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Use valid APT source-list syntax and retry transient runner/DNS failures.
+# Use valid Bookworm repositories and retry transient DNS/outage failures.
 RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
     mkdir -p /etc/apt/sources.list.d && \
     printf '%s\n' \
@@ -16,14 +16,13 @@ RUN set -eux; \
       if [ "$attempt" -eq 10 ]; then echo 'APT update failed after 10 attempts' >&2; exit 1; fi; \
       echo "APT update failed (attempt $attempt/10); retrying in 15 seconds" >&2; sleep 15; \
     done; \
-    apt-get -y upgrade; \
-    apt-get -y install apt-utils gcc \
-      python3 vim unzip ruby nodejs \
-      fakeroot dbus base whiptail hexedit \
-      patch wamerican ucf manpages \
-      file luajit make lua5.3 dialog curl \
+    apt-get -y --no-install-recommends upgrade; \
+    apt-get -y --no-install-recommends install \
+      apt-utils gcc python3 vim unzip ruby nodejs \
+      fakeroot dbus whiptail hexedit \
+      patch wamerican ucf manpages file luajit make lua5.3 dialog curl \
       less cowsay netcat-openbsd \
-      xorg xfce4 xfce4-terminal dbus-x11; \
+      xorg xinit x11-xserver-utils xfce4 xfce4-terminal dbus-x11; \
     rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m user && echo "user:password" | chpasswd

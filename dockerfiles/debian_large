@@ -1,7 +1,7 @@
 FROM --platform=linux/386 docker.io/i386/debian:bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Avoid relying on stale, signed-by, or transiently unavailable APT configuration.
+# Use valid Bookworm repositories and retry transient DNS/outage failures.
 RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
     mkdir -p /etc/apt/sources.list.d && \
     printf '%s\n' \
@@ -16,15 +16,16 @@ RUN set -eux; \
       if [ "$attempt" -eq 10 ]; then echo 'APT update failed after 10 attempts' >&2; exit 1; fi; \
       echo "APT update failed (attempt $attempt/10); retrying in 15 seconds" >&2; sleep 15; \
     done; \
-    apt-get -y upgrade; \
-    apt-get -y install apt-utils beef bsdgames bsdmainutils ca-certificates \
-      cowsay cpio cron curl dmidecode dmsetup g++ gcc gdbm-l10n git \
-      hexedit ifupdown init logrotate lsb-base lshw lua5.3 luajit lynx make \
-      nano netbase nodejs openssl procps python3 python3-cryptography \
-      python3-jinja2 python3-numpy python3-pandas python3-pip python3-scipy \
-      python3-six python3-yaml readline-common rsyslog ruby sensible-utils \
-      ssh systemd systemd-sysv tasksel tasksel-data udev vim wget whiptail \
-      xxd iptables isc-dhcp-client isc-dhcp-common kmod less netcat-openbsd; \
+    apt-get -y --no-install-recommends upgrade; \
+    apt-get -y --no-install-recommends install \
+      apt-utils beef bsdgames bsdmainutils ca-certificates cowsay cpio cron curl \
+      dmidecode dmsetup g++ gcc gdbm-l10n git hexedit ifupdown logrotate \
+      lsb-base lshw lua5.3 luajit lynx make nano netbase nodejs openssl procps \
+      python3 python3-cryptography python3-jinja2 python3-numpy python3-pandas \
+      python3-pip python3-scipy python3-six python3-yaml readline-common rsyslog \
+      ruby sensible-utils ssh systemd systemd-sysv tasksel tasksel-data udev \
+      vim wget whiptail xxd iptables isc-dhcp-client isc-dhcp-common kmod less \
+      netcat-openbsd xinit x11-xserver-utils; \
     rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m user && echo "user:password" | chpasswd
