@@ -1,25 +1,20 @@
 FROM --platform=linux/386 docker.io/i386/debian:bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Use valid APT source-list syntax. Retry transient runner/Docker DNS failures,
-# but fail the build if fresh package indexes cannot be downloaded.
-RUN set -eux; \
-    rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*; \
+# Use valid APT source-list syntax and retry transient runner/DNS failures.
+RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
+    mkdir -p /etc/apt/sources.list.d && \
     printf '%s\n' \
       'deb https://deb.debian.org/debian bookworm main contrib non-free non-free-firmware' \
       'deb https://deb.debian.org/debian bookworm-updates main contrib non-free non-free-firmware' \
       'deb https://deb.debian.org/debian-security bookworm-security main contrib non-free non-free-firmware' \
-      > /etc/apt/sources.list; \
+      > /etc/apt/sources.list
+
+RUN set -eux; \
     for attempt in 1 2 3 4 5 6 7 8 9 10; do \
-      if apt-get update -o Acquire::Retries=3 -o Acquire::https::Timeout=30; then \
-        break; \
-      fi; \
-      if [ "$attempt" -eq 10 ]; then \
-        echo 'APT update failed after 10 attempts' >&2; \
-        exit 1; \
-      fi; \
-      echo "APT update failed (attempt $attempt/10); retrying in 10 seconds" >&2; \
-      sleep 10; \
+      if apt-get update -o Acquire::Retries=5 -o Acquire::https::Timeout=30; then break; fi; \
+      if [ "$attempt" -eq 10 ]; then echo 'APT update failed after 10 attempts' >&2; exit 1; fi; \
+      echo "APT update failed (attempt $attempt/10); retrying in 15 seconds" >&2; sleep 15; \
     done; \
     apt-get -y upgrade; \
     apt-get -y install apt-utils gcc \
@@ -34,8 +29,7 @@ RUN set -eux; \
 RUN useradd -m user && echo "user:password" | chpasswd
 COPY --chown=user:user ./examples /home/user/examples
 RUN chmod -R +x /home/user/examples/lua
-
 WORKDIR /home/user/
 ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" EDITOR="vim" LANG="C.UTF-8"
 RUN echo 'root:password' | chpasswd
-CMD [ "/usr/bin/startx", "/usr/bin/startxfce4"]
+CMD [ "/usr/bin/startx", "/usr/bin/startxfce4" ]

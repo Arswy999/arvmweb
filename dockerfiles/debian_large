@@ -1,24 +1,36 @@
 FROM --platform=linux/386 docker.io/i386/debian:bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Debian Buster is EOL. Use the current Bookworm repositories.
-RUN apt-get update && apt-get -y upgrade && \
-	apt-get install -y apt-utils beef bsdgames bsdmainutils ca-certificates \
-	cowsay cpio cron curl dmidecode dmsetup g++ gcc gdbm-l10n git  \
-	hexedit  ifupdown init logrotate lsb-base lshw lua5.3 luajit lynx make \
-	nano netbase nodejs openssl procps python3 python3-cryptography \
-	python3-jinja2 python3-numpy python3-pandas python3-pip python3-scipy \
-	python3-six python3-yaml readline-common rsyslog ruby sensible-utils \
-	ssh systemd systemd-sysv tasksel tasksel-data udev vim wget whiptail \
-	xxd iptables isc-dhcp-client isc-dhcp-common kmod less netcat-openbsd
+# Avoid relying on stale, signed-by, or transiently unavailable APT configuration.
+RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
+    mkdir -p /etc/apt/sources.list.d && \
+    printf '%s\n' \
+      'deb https://deb.debian.org/debian bookworm main contrib non-free non-free-firmware' \
+      'deb https://deb.debian.org/debian bookworm-updates main contrib non-free non-free-firmware' \
+      'deb https://deb.debian.org/debian-security bookworm-security main contrib non-free non-free-firmware' \
+      > /etc/apt/sources.list
 
-# Make a user, then copy over the /example directory
+RUN set -eux; \
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do \
+      if apt-get update -o Acquire::Retries=5 -o Acquire::https::Timeout=30; then break; fi; \
+      if [ "$attempt" -eq 10 ]; then echo 'APT update failed after 10 attempts' >&2; exit 1; fi; \
+      echo "APT update failed (attempt $attempt/10); retrying in 15 seconds" >&2; sleep 15; \
+    done; \
+    apt-get -y upgrade; \
+    apt-get -y install apt-utils beef bsdgames bsdmainutils ca-certificates \
+      cowsay cpio cron curl dmidecode dmsetup g++ gcc gdbm-l10n git \
+      hexedit ifupdown init logrotate lsb-base lshw lua5.3 luajit lynx make \
+      nano netbase nodejs openssl procps python3 python3-cryptography \
+      python3-jinja2 python3-numpy python3-pandas python3-pip python3-scipy \
+      python3-six python3-yaml readline-common rsyslog ruby sensible-utils \
+      ssh systemd systemd-sysv tasksel tasksel-data udev vim wget whiptail \
+      xxd iptables isc-dhcp-client isc-dhcp-common kmod less netcat-openbsd; \
+    rm -rf /var/lib/apt/lists/*
+
 RUN useradd -m user && echo "user:password" | chpasswd
 COPY --chown=user:user ./examples /home/user/examples
-RUN chmod -R +x  /home/user/examples/lua
-# We set WORKDIR, as this gets extracted by Webvm to be used as the cwd. This is optional.
+RUN chmod -R +x /home/user/examples/lua
 WORKDIR /home/user/
-# We set env, as this gets extracted by Webvm. This is optional.
 ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" EDITOR="vim" LANG="C.UTF-8"
 RUN echo 'root:password' | chpasswd
 CMD [ "/bin/bash" ]

@@ -1,0 +1,16 @@
+      # Build the i386 Dockerfile image with retries for transient runner/DNS failures.
+      - name: Build Docker image
+        shell: bash
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            if docker build . --tag $TAG --file ${{ github.event.inputs.DOCKERFILE_PATH }} --platform=i386; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Docker build failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "Docker build failed (attempt $attempt/3); retrying in 30 seconds"
+            sleep 30
+          done
